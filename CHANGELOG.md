@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+- `docker stop` and `podman stop` waited 10 s and then killed the container in stdio mode:
+  in a container the server is PID 1, which Linux gives no default action for SIGTERM. The
+  stdio server now exits at once on SIGTERM and SIGINT (exit code 0). The HTTP transport
+  already stopped cleanly (uvicorn handles both signals)
+
 ## [2.2.2] - 2026-11-30
 
 ### Changed

@@ -9,6 +9,8 @@ import html
 import json
 import os
 import re
+import signal
+import sys
 import tomllib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -471,6 +473,27 @@ def http_middleware(token: str | None) -> list[Middleware]:
     return [Middleware(BearerTokenMiddleware, token=token)]
 
 
+def _exit_now(signum: int, frame: object) -> None:
+    """Stop the stdio server at once; it keeps nothing on disk that could be cut short."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except (OSError, ValueError):
+            pass
+    # Not sys.exit(): stdin is read in a worker thread, which a normal exit would wait for.
+    os._exit(0)
+
+
+def exit_on_stop_signals() -> None:
+    """
+    In a container the server is PID 1, and Linux gives PID 1 no default action for
+    SIGTERM, so without a handler `docker stop` waits 10 s and then kills it.
+    The HTTP transport doesn't need this: uvicorn handles both signals itself.
+    """
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(signum, _exit_now)
+
+
 def main(argv: list[str] | None = None) -> None:
     """
     Run the server over stdio (default) or HTTP.
@@ -489,6 +512,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     if args.transport == "stdio":
+        exit_on_stop_signals()
         mcp.run()
         return
 
