@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-11-30
+
 ### Added
 - `get_shopping_list(consolidated=true)`: a list to shop with. One line per ingredient across
   all recipes, amounts with the same unit added up (ranges kept as ranges), other units side by
