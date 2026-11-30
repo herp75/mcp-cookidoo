@@ -375,6 +375,16 @@ async def generate_recipe_structure(
     )
 
 
+def rendered_steps(recipe: CustomRecipe, language: str) -> str:
+    """The steps as Cookidoo shows them: settings written into the text, in the site's language."""
+    lines = []
+    for number, step in enumerate(recipe.steps, start=1):
+        instruction = to_instruction(step, language)
+        text = instruction if isinstance(instruction, str) else instruction.text
+        lines.append(f"  {number}. {one_line(text)}")
+    return "Steps as shown on Cookidoo:\n" + "\n".join(lines)
+
+
 @mcp.tool(annotations=WRITE)
 async def upload_custom_recipe(recipe_json: str, device: Device | None = None) -> str:
     """
@@ -394,9 +404,10 @@ async def upload_custom_recipe(recipe_json: str, device: Device | None = None) -
         created = await _get_service().create_custom_recipe(recipe, resolved)
     except Exception as e:
         raise tool_error("Upload failed", e) from e
+    steps = rendered_steps(recipe, _get_service().settings.language)
     return (
         f"Recipe '{created.name}' created for the {resolved}.\nRecipe ID: {created.id}\n"
-        f"URL: {created.url}\n" + "\n".join(notes)
+        f"URL: {created.url}\n" + "\n".join([*notes, steps])
     )
 
 
@@ -425,9 +436,10 @@ async def update_custom_recipe(
         updated = await _get_service().update_custom_recipe(recipe_id, recipe)
     except Exception as e:
         raise tool_error("Update failed", e) from e
+    steps = rendered_steps(recipe, _get_service().settings.language)
     return (
         f"Recipe '{updated.name}' updated.\nRecipe ID: {updated.id}\nURL: {updated.url}\n"
-        + "\n".join(notes)
+        + "\n".join([*notes, steps])
     )
 
 
