@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+- `get_shopping_list(consolidated=true)`: a list to shop with. One line per ingredient across
+  all recipes, amounts with the same unit added up (ranges kept as ranges), other units side by
+  side, ticked-off items left out. With 10 recipes the normal list had 81 lines, salt 6 times
+
 ### Changed
 - `edit_shopping_list_items` and `mark_shopping_list_items` say that recipe ingredients on
   the shopping list are read-only in Cookidoo (the website can't change them either), and how
@@ -14,8 +19,6 @@
   It now says: "Cookidoo rejected the email or password. Check COOKIDOO_EMAIL and
   COOKIDOO_PASSWORD; in an --env-file the values are taken literally, so don't put quotes
   around them". Other refusals name Vorwerk's error code. The README says the same about quotes
-
-### Fixed
 - `docker stop` and `podman stop` waited 10 s and then killed the container in stdio mode:
   in a container the server is PID 1, which Linux gives no default action for SIGTERM. The
   stdio server now exits at once on SIGTERM and SIGINT (exit code 0). The HTTP transport

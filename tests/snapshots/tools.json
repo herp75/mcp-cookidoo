@@ -168,7 +168,9 @@
       "destructiveHint": null,
       "idempotentHint": null,
       "openWorldHint": true,
-      "params": []
+      "params": [
+        "consolidated"
+      ]
     },
     "get_thermomix_modes": {
       "readOnlyHint": true,

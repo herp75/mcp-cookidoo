@@ -60,6 +60,33 @@ async def test_get_shopping_list(fake):
     assert "[ ] milk | ID: add-0001" in text and "[x] coffee | ID: add-0002" in text
 
 
+async def test_get_shopping_list_consolidated(fake):
+    from cookidoo_api import CookidooIngredientItem
+
+    item = lambda i, name, desc, owned=False: CookidooIngredientItem(  # noqa: E731
+        id=f"ing-{i}", name=name, is_owned=owned, description=desc
+    )
+    fake.ingredients = [
+        item(1, "Salz", "1 Prise"),
+        item(2, "salz", "2 Prise"),
+        item(3, "Salz", "1 TL"),
+        item(4, "Salz", ""),
+        item(5, "Olivenöl", "20 g"),
+        item(6, "Olivenöl", "1 - 2 EL"),
+        item(7, "Olivenöl", "1,5 EL"),
+        item(8, "Knoblauchzehe", "2"),
+        item(9, "Knoblauchzehe", "1"),
+        item(10, "Zucker", "100 g", owned=True),
+    ]
+    text = await run("get_shopping_list", consolidated=True)
+    assert "  - Salz: 3 Prise + 1 TL + no amount (in 4 recipes)" in text
+    assert "  - Olivenöl: 20 g + 2.5 - 3.5 EL (in 3 recipes)" in text
+    assert "  - Knoblauchzehe: 3 (in 2 recipes)" in text
+    assert "Zucker" not in text  # ticked off
+    assert "  - milk (added by hand)" in text and "coffee" not in text
+    assert "ID:" not in text
+
+
 async def test_get_shopping_list_empty(fake):
     fake.shopping_recipes, fake.ingredients, fake.additional = [], [], []
     assert await run("get_shopping_list") == "The shopping list is empty."

@@ -1,5 +1,7 @@
 """Shopping list tools."""
 
+import re
+from collections import defaultdict
 from typing import Annotated
 
 from fastmcp.exceptions import ToolError
@@ -32,13 +34,70 @@ def _tick(owned: bool) -> str:
     return "[x]" if owned else "[ ]"
 
 
+_AMOUNT = re.compile(r"^(\d+(?:[.,]\d+)?)(?:\s*-\s*(\d+(?:[.,]\d+)?))?\s*(.*)$")
+
+
+def _number(text: str) -> float:
+    return float(text.replace(",", "."))
+
+
+def _fmt(value: float) -> str:
+    return f"{value:g}"
+
+
+def consolidate(ingredients: list, additional: list) -> list[str]:
+    """
+    One line per ingredient across all recipes, for shopping: amounts with the same unit
+    are added up ("2 - 3 EL" counts as a range), other units are listed side by side,
+    and items already ticked off are left out. Grouping is by the ingredient's name as
+    Cookidoo writes it, ignoring case.
+    """
+    groups: dict[str, dict] = {}
+    for item in ingredients:
+        if item.is_owned:
+            continue
+        name = one_line(item.name)
+        group = groups.setdefault(
+            name.casefold(),
+            {"name": name, "sums": defaultdict(lambda: [0.0, 0.0]), "other": [], "count": 0},
+        )
+        group["count"] += 1
+        amount = one_line(item.description or "")
+        match = _AMOUNT.match(amount)
+        if match:
+            low = _number(match.group(1))
+            high = _number(match.group(2)) if match.group(2) else low
+            total = group["sums"][match.group(3).strip()]
+            total[0] += low
+            total[1] += high
+        else:
+            group["other"].append(amount or "no amount")
+
+    lines = []
+    for group in sorted(groups.values(), key=lambda g: g["name"].casefold()):
+        parts = []
+        for unit, (low, high) in group["sums"].items():
+            amount = _fmt(low) if low == high else f"{_fmt(low)} - {_fmt(high)}"
+            parts.append(f"{amount} {unit}".strip())
+        parts += group["other"]
+        times = f" (in {group['count']} recipes)" if group["count"] > 1 else ""
+        lines.append(f"  - {group['name']}: {' + '.join(parts)}{times}")
+    lines += [f"  - {one_line(i.name)} (added by hand)" for i in additional if not i.is_owned]
+    return lines
+
+
 @tool(READ_ONLY)
-async def get_shopping_list() -> str:
+async def get_shopping_list(consolidated: bool = False) -> str:
     """
     Show the shopping list: the recipes on it, their ingredients, and items added by hand.
 
     [x] marks items already ticked off (owned). IDs are for mark_shopping_list_items,
     edit_shopping_list_items and remove_shopping_list_items.
+
+    Args:
+        consolidated: true for a list to shop with: one line per ingredient across all
+            recipes, amounts with the same unit added up, ticked-off items left out, no IDs.
+            Units Cookidoo writes differently (g and kg) are not converted.
     """
     try:
         recipes, ingredients, additional = await service().get_shopping_list()
@@ -47,6 +106,14 @@ async def get_shopping_list() -> str:
 
     if not (recipes or ingredients or additional):
         return "The shopping list is empty."
+    if consolidated:
+        lines = consolidate(ingredients, additional)
+        if not lines:
+            return "Everything on the shopping list is ticked off."
+        header = (
+            f"To buy, from {len(recipes)} recipe(s) and items added by hand ({len(lines)} lines):"
+        )
+        return "\n".join([header, *lines])
     lines = [f"Recipes ({len(recipes)}):"]
     lines += [f"  - {one_line(r.name)} | ID: {r.id}" for r in recipes] or ["  (none)"]
     lines += ["", f"Ingredients ({len(ingredients)}):"]
