@@ -7,7 +7,8 @@
       "openWorldHint": true,
       "params": [
         "custom_recipe_ids",
-        "recipe_ids"
+        "recipe_ids",
+        "servings"
       ]
     },
     "add_shopping_list_items": {
@@ -37,7 +38,8 @@
       "params": [
         "custom_recipe_ids",
         "day",
-        "recipe_ids"
+        "recipe_ids",
+        "servings"
       ]
     },
     "clear_shopping_list": {

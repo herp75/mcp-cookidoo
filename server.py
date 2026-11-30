@@ -234,11 +234,28 @@ async def get_recipe_details(recipe_id: str) -> str:
         recipe = await _get_service().get_recipe_details(validate_id(recipe_id))
     except Exception as e:
         raise tool_error("Failed to get recipe details", e) from e
+    try:
+        variants = await _get_service().serving_variants(recipe.id)
+    except Exception:  # the list is a convenience: the recipe itself is what was asked for
+        variants = {}
 
     lines = [
         f"Name: {one_line(recipe.name)}",
         f"ID: {recipe.id}",
         f"Servings: {recipe.serving_size}",
+        *(
+            [
+                "Also as a Vorwerk recipe for: "
+                + ", ".join(
+                    f"{n} servings ({rid})"
+                    for n, rid in sorted(variants.items())
+                    if rid != recipe.id
+                )
+                + " (pass servings to add_recipes_to_shopping_list or add_to_meal_plan)"
+            ]
+            if variants
+            else []
+        ),
         f"Active time: {_minutes(recipe.active_time)}",
         f"Total time: {_minutes(recipe.total_time)}",
         f"Difficulty: {one_line(recipe.difficulty)}",

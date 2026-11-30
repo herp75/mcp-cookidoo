@@ -1,10 +1,13 @@
 """Meal plan (Cookidoo calendar) tools."""
 
 from datetime import date, timedelta
+from typing import Annotated
 
 from fastmcp.exceptions import ToolError
+from pydantic import Field
 
 from cookidoo_service import MoveError
+from schemas import MAX_SERVINGS
 from security import redact, tool_error, validate_id
 from tools.common import (
     DESTRUCTIVE,
@@ -16,6 +19,7 @@ from tools.common import (
     tool,
     validate_recipe_ids,
 )
+from tools.servings import recipes_for_servings
 
 
 @tool(READ_ONLY)
@@ -54,6 +58,7 @@ async def add_to_meal_plan(
     day: date,
     recipe_ids: IdList | None = None,
     custom_recipe_ids: IdList | None = None,
+    servings: Annotated[int | None, Field(ge=1, le=MAX_SERVINGS)] = None,
 ) -> str:
     """
     Plan recipes on a day of the meal plan.
@@ -62,13 +67,21 @@ async def add_to_meal_plan(
         day: The day, as YYYY-MM-DD
         recipe_ids: Cookidoo catalogue recipe IDs
         custom_recipe_ids: IDs of the user's own custom recipes
+        servings: Number of servings for the catalogue recipes. Many Vorwerk recipes come in
+            several sizes, each its own recipe with the right amounts (get_recipe_details lists
+            them); the matching one is used. If a recipe has no Vorwerk version of that size,
+            nothing is added and the error names the sizes there are. Amounts can't be changed
+            once a recipe is on the list. Default: each recipe's own size
     """
     official, custom = validate_recipe_ids(recipe_ids, custom_recipe_ids)
+    official, notes = await recipes_for_servings(official, servings)
     try:
         await service().add_to_meal_plan(day, official, custom)
     except Exception as e:
         raise tool_error("Failed to add to the meal plan", e) from e
-    return f"Planned {len(official) + len(custom)} recipe(s) on {day.isoformat()}."
+    return f"Planned {len(official) + len(custom)} recipe(s) on {day.isoformat()}." + "".join(
+        f"\n  {n}" for n in notes
+    )
 
 
 @tool(DESTRUCTIVE)

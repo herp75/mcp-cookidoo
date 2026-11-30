@@ -183,6 +183,41 @@ def explain_login_error(error: CookidooAuthException) -> CookidooAuthException |
     )
 
 
+def parse_serving_variants(html: str, recipe_id: str) -> dict[int, str]:
+    """{servings: recipe ID} from the serving-size toggle of a recipe page."""
+    start = html.find('id="serving-size-section"')
+    if start < 0:
+        return {}
+    toggle_start = html.find("<core-toggle-button", start)
+    toggle_end = html.find("</core-toggle-button>", toggle_start)
+    if toggle_start < 0 or toggle_end < 0:
+        return {}
+    variants: dict[int, str] = {}
+    for attrs, inner in re.findall(r"<a\b([^>]*)>(.*?)</a>", html[toggle_start:toggle_end], re.S):
+        number = re.search(r"core-toggle-button__content\">\s*(\d{1,3})\s*<", inner)
+        if not number:
+            continue
+        link = re.search(r'href="/recipes/recipe/[^/"]+/(r[A-Za-z0-9]{1,30})"', attrs)
+        if link:
+            variants[int(number.group(1))] = link.group(1)
+        elif "core-toggle-button__item--checked" in attrs:
+            variants[int(number.group(1))] = recipe_id
+    return variants if len(variants) > 1 else {}
+
+
+def parse_scalable_servings(html: str) -> list[int]:
+    """The serving sizes on the scaling buttons of Cookidoo's "adjust servings" page."""
+    sizes = {
+        int(n)
+        for n in re.findall(
+            r'<button[^>]*serving-size-translation="(\d{1,3})\b[^"]*"[^>]*'
+            r"cr-scale-recipe__scaling-button",
+            html,
+        )
+    }
+    return sorted(sizes)
+
+
 class CookidooService:
     """Service class for managing Cookidoo API interactions."""
 
@@ -526,6 +561,57 @@ class CookidooService:
                 if len(body) > MAX_EDITOR_HTML:
                     break
         return bytes(body[: MAX_EDITOR_HTML + 1]).decode("utf-8", errors="replace")
+
+    async def _site_page(self, *parts: str, query: dict[str, str] | None = None) -> str:
+        """A page of the Cookidoo website, as the logged-in user (at most 2 MB)."""
+        api = await self.client()
+        assert self._session is not None
+        url = URL(api.localization.url).origin().joinpath(*parts)
+        if query:
+            url = url.with_query(query)
+        headers = {**api._api_headers, "ACCEPT": "text/html"}
+        async with self._session.get(
+            url, headers=headers, timeout=ClientTimeout(total=20), allow_redirects=False
+        ) as response:
+            if response.status != 200:
+                raise CookidooRequestException(f"Cookidoo returned {response.status}")
+            body = bytearray()
+            async for chunk in response.content.iter_chunked(64 * 1024):
+                body += chunk
+                if len(body) > MAX_EDITOR_HTML:
+                    break
+        return bytes(body[:MAX_EDITOR_HTML]).decode("utf-8", errors="replace")
+
+    async def serving_variants(self, recipe_id: str) -> dict[int, str]:
+        """
+        The serving sizes a catalogue recipe comes in, as {servings: recipe ID}, itself
+        included. Each size is its own Vorwerk recipe (e.g. Bolognesesauce: 2 → r764669,
+        4 → r100432, 6 → r764671), with guided cooking. Empty when there is only one size.
+        Only the recipe page lists them (the API gives just a shared "portion" cluster).
+        """
+        if not re.fullmatch(r"r[A-Za-z0-9]{1,30}", recipe_id):
+            raise ValueError("unexpected recipe ID")
+        api = await self.client()
+        html = await self._site_page("recipes", "recipe", api.localization.language, recipe_id)
+        return parse_serving_variants(html, recipe_id)
+
+    async def scalable_servings(self, recipe_id: str) -> list[int]:
+        """
+        The serving sizes Cookidoo offers for a scaled copy of a catalogue recipe (a new
+        custom recipe in "Meine Kreationen"). Cookidoo refuses other sizes. Empty when
+        the recipe can't be scaled.
+        """
+        if not re.fullmatch(r"r[A-Za-z0-9]{1,30}", recipe_id):
+            raise ValueError("unexpected recipe ID")
+        api = await self.client()
+        html = await self._site_page(
+            "created-recipes",
+            api.localization.language,
+            "import",
+            "preview",
+            query={"cookidooRecipeId": recipe_id},
+        )
+        return parse_scalable_servings(html)
 
     # --- Raw JSON, for the backup -----------------------------------------------------------
 
