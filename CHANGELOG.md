@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+- `edit_shopping_list_items` and `mark_shopping_list_items` say that recipe ingredients on
+  the shopping list are read-only in Cookidoo (the website can't change them either), and how
+  to substitute one: tick it off and add the replacement by hand. So does the error for a recipe
+  item passed to `edit_shopping_list_items`
+
 ### Fixed
 - A wrong email or password gave a cryptic error with the reason buried in a URL
   (`Login flow redirected off the authentication host: …?error=invalid_username_password…`).

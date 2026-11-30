@@ -127,7 +127,12 @@ async def edit_shopping_list_items(
     items: Annotated[list[ItemRename], Field(max_length=MAX_IDS)],
 ) -> str:
     """
-    Rename items that were added by hand (not recipe ingredients). The old name is replaced.
+    Rename items that were added by hand. The old name is replaced.
+
+    Recipe ingredients are read-only: Cookidoo can't change their name or amount (the
+    website can't either). To swap one, for example for an allergy, tick it off with
+    mark_shopping_list_items and add the replacement with add_shopping_list_items, e.g.
+    "1 Birne (statt Apfel im Brokkolisalat)".
 
     Args:
         items: List of {"id": ..., "name": ...} with IDs from get_shopping_list
@@ -139,8 +144,9 @@ async def edit_shopping_list_items(
         renamed = await service().rename_shopping_list_items(names_by_id)
     except KeyError as e:
         raise ToolError(
-            f"Not items added by hand: {', '.join(e.args[0])}. Recipe ingredients cannot be "
-            "renamed; check the IDs with get_shopping_list."
+            f"Not items added by hand: {', '.join(e.args[0])}. Recipe ingredients are read-only "
+            "in Cookidoo; to substitute one, tick it off with mark_shopping_list_items and add "
+            "the replacement with add_shopping_list_items."
         ) from e
     except Exception as e:
         raise tool_error("Failed to rename shopping list items", e) from e
@@ -151,7 +157,9 @@ async def edit_shopping_list_items(
 async def mark_shopping_list_items(item_ids: IdList, owned: bool = True) -> str:
     """
     Tick items off the shopping list (owned=true), or untick them (owned=false).
-    Works for recipe ingredients and for items added by hand.
+    Works for recipe ingredients and for items added by hand. Ticking off is also the way
+    to substitute a recipe ingredient, which can't be renamed or changed: tick it off and
+    add the replacement by hand with add_shopping_list_items.
 
     Args:
         item_ids: Item IDs from get_shopping_list
