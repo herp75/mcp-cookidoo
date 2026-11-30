@@ -7,6 +7,7 @@ from typing import Annotated
 from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field
 
+from schemas import MAX_SERVINGS
 from security import MAX_IDS, tool_error, validate_id, validate_ids
 from tools.common import (
     DESTRUCTIVE,
@@ -23,6 +24,7 @@ from tools.common import (
     tool,
     validate_recipe_ids,
 )
+from tools.servings import recipes_for_servings
 
 
 class ItemRename(BaseModel):
@@ -133,6 +135,7 @@ async def get_shopping_list(consolidated: bool = False) -> str:
 async def add_recipes_to_shopping_list(
     recipe_ids: IdList | None = None,
     custom_recipe_ids: IdList | None = None,
+    servings: Annotated[int | None, Field(ge=1, le=MAX_SERVINGS)] = None,
 ) -> str:
     """
     Add the ingredients of recipes to the shopping list.
@@ -140,15 +143,21 @@ async def add_recipes_to_shopping_list(
     Args:
         recipe_ids: Cookidoo catalogue recipe IDs (e.g. "r59322")
         custom_recipe_ids: IDs of the user's own custom recipes
+        servings: Number of servings for the catalogue recipes. Many Vorwerk recipes come in
+            several sizes, each its own recipe with the right amounts (get_recipe_details lists
+            them); the matching one is used. If a recipe has no Vorwerk version of that size,
+            nothing is added and the error names the sizes there are. Amounts can't be changed
+            once a recipe is on the list. Default: each recipe's own size
     """
     official, custom = validate_recipe_ids(recipe_ids, custom_recipe_ids)
+    official, notes = await recipes_for_servings(official, servings)
     try:
         items = await service().add_recipes_to_shopping_list(official, custom)
     except Exception as e:
         raise tool_error("Failed to add recipes to the shopping list", e) from e
     return (
         f"Added {len(official) + len(custom)} recipe(s) to the shopping list "
-        f"({len(items)} ingredient items)."
+        f"({len(items)} ingredient items)." + "".join(f"\n  {n}" for n in notes)
     )
 
 

@@ -10,6 +10,15 @@
   the settings written into the text, in the site's language ("Zwiebel dünsten 4 Min./120°C/
   Stufe 3,5."). `get_custom_recipe` returns `{settings}` placeholders, so checking the German
   text needed the website
+- **Servings when adding recipes**: `add_recipes_to_shopping_list` and `add_to_meal_plan` take
+  `servings`. Many Vorwerk recipes come in several sizes, each its own recipe with the right
+  amounts (Bolognesesauce: 2 → r764669, 4 → r100432, 6 → r764671); the matching one is used.
+  When a recipe has no Vorwerk version of that size, nothing is added and the error names the
+  sizes there are, and the sizes Cookidoo can scale to. A scaled size is only possible as a
+  custom copy in "Meine Kreationen" (`copy_recipe_to_custom`), and the error says to tell the
+  user first: no Vorwerk success guarantee, and it looks different while cooking
+- `get_recipe_details` lists the other Vorwerk serving sizes of a recipe
+- `copy_recipe_to_custom` with a size Cookidoo doesn't offer names the sizes it does
 
 ### Changed
 - `edit_shopping_list_items` and `mark_shopping_list_items` say that recipe ingredients on

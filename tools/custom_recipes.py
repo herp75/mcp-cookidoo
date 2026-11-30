@@ -2,6 +2,7 @@
 
 from typing import Annotated
 
+from fastmcp.exceptions import ToolError
 from pydantic import Field
 
 from recipe_images import ImageRejected
@@ -21,6 +22,12 @@ async def copy_recipe_to_custom(
     with update_custom_recipe. The catalogue recipe is not changed. Each call creates another
     copy.
 
+    With servings, this is Cookidoo's "adjust servings": a scaled copy. Cookidoo offers only
+    some sizes (the error names them). Prefer a Vorwerk version of that size if the recipe
+    has one (get_recipe_details lists them). Tell the user before making a scaled copy for
+    cooking or shopping: it is a custom recipe without Vorwerk's success guarantee, Cookidoo
+    may not scale every step, and it looks different while cooking.
+
     Args:
         recipe_id: Cookidoo catalogue recipe ID (e.g. "r59322")
         servings: Serving size of the copy (default: that of the original)
@@ -29,6 +36,16 @@ async def copy_recipe_to_custom(
     try:
         copy = await service().copy_recipe_to_custom(recipe_id, servings)
     except Exception as e:
+        if servings is not None:
+            try:
+                sizes = await service().scalable_servings(recipe_id)
+            except Exception:
+                sizes = []
+            if sizes and servings not in sizes:
+                raise ToolError(
+                    f"Cookidoo can't scale {recipe_id} to {servings} servings. Sizes it offers: "
+                    f"{', '.join(map(str, sizes))}."
+                ) from e
         raise tool_error("Copy failed", e) from e
     return (
         f"Recipe copied as '{one_line(copy.name)}' ({copy.serving_size} servings).\n"
