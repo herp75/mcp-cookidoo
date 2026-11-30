@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [2.2.2] - 2026-11-30
+
+### Changed
+- fastmcp 4.2.0 (from 4.1.7). Its breaking changes (Python 3.11 or newer, the skills API) don't
+  affect this server, and its many security fixes are in fastmcp's own OAuth code, which this
+  server doesn't use (the HTTP transport has its own bearer-token check)
+- pydantic 2.14.3 (from 2.14.1), and a newer build image (`astral-sh/uv` for Python 3.12 on
+  Alpine). The runtime image is unchanged apart from the installed packages
+
 ## [2.2.1] - 2026-11-16
 
 ### Security
