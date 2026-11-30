@@ -20,6 +20,7 @@ import time
 from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any, cast
+from urllib.parse import parse_qs, urlparse
 
 from aiohttp import ClientSession, ClientTimeout
 from cookidoo_api import (
@@ -151,6 +152,37 @@ class MoveError(Exception):
         self.rollback_error = rollback_error
 
 
+LOGIN_ERRORS = {
+    "invalid_username_password": (
+        "Cookidoo rejected the email or password. Check COOKIDOO_EMAIL and COOKIDOO_PASSWORD; "
+        "in an --env-file the values are taken literally, so don't put quotes around them"
+    ),
+}
+
+
+def explain_login_error(error: CookidooAuthException) -> CookidooAuthException | None:
+    """
+    A readable error for a login that Vorwerk's login page refused, or None.
+
+    A refused login redirects to the login page with `error=` in the query string, which
+    the library reports as "Login flow redirected off the authentication host: <url>".
+    The reason is buried in that URL; the URL itself also carries the email.
+    """
+    match = re.search(r"https://\S+", str(error))
+    if not match:
+        return None
+    query = parse_qs(urlparse(match.group(0)).query)
+    code = (query.get("error") or [""])[0]
+    if not code:
+        return None
+    if code in LOGIN_ERRORS:
+        return CookidooAuthException(LOGIN_ERRORS[code])
+    description = (query.get("error_description") or [""])[0]
+    return CookidooAuthException(
+        f"Cookidoo refused the login ({code}" + (f": {description}" if description else "") + ")"
+    )
+
+
 class CookidooService:
     """Service class for managing Cookidoo API interactions."""
 
@@ -202,6 +234,12 @@ class CookidooService:
                 on_auth_data_update=_register_tokens,
             )
             await client.login()
+        except CookidooAuthException as error:
+            await session.close()
+            readable = explain_login_error(error)
+            if readable is None:
+                raise
+            raise readable from None
         except BaseException:
             await session.close()
             raise

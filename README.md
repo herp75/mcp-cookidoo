@@ -93,6 +93,8 @@ in an env file (`chmod 600`) rather than in the client configuration:
 ```
 
 `cookidoo.env` holds the variables of the table above (`COOKIDOO_EMAIL=…`, one per line).
+**No quotes around the values**: `--env-file` takes them literally, so `COOKIDOO_PASSWORD="secret"`
+sends the quotes as part of the password.
 For `upload_custom_recipe_image`, mount the photo folder read-only and name it in
 `COOKIDOO_IMAGE_DIRS`: add `"-v", "/path/to/photos:/photos:ro", "-e", "COOKIDOO_IMAGE_DIRS=/photos"`
 before the image name.

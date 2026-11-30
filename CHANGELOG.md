@@ -3,6 +3,13 @@
 ## [Unreleased]
 
 ### Fixed
+- A wrong email or password gave a cryptic error with the reason buried in a URL
+  (`Login flow redirected off the authentication host: …?error=invalid_username_password…`).
+  It now says: "Cookidoo rejected the email or password. Check COOKIDOO_EMAIL and
+  COOKIDOO_PASSWORD; in an --env-file the values are taken literally, so don't put quotes
+  around them". Other refusals name Vorwerk's error code. The README says the same about quotes
+
+### Fixed
 - `docker stop` and `podman stop` waited 10 s and then killed the container in stdio mode:
   in a container the server is PID 1, which Linux gives no default action for SIGTERM. The
   stdio server now exits at once on SIGTERM and SIGINT (exit code 0). The HTTP transport

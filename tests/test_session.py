@@ -141,3 +141,44 @@ async def test_close(svc):
     await svc.client()
     await svc.close()
     assert Session.created[0].closed and svc._api_client is None
+
+
+REFUSED = (
+    "Login flow redirected off the authentication host: https://eu.login.vorwerk.com/ciam/login"
+    "?error=invalid_username_password&username=a%40b.c"
+    "&error_description=given%20username%20or%20password%20is%20invalid"
+)
+
+
+async def test_wrong_password_gets_a_readable_error_without_the_url(svc):
+    Client.fail = CookidooAuthException(REFUSED)
+    with pytest.raises(CookidooAuthException) as info:
+        await svc.client()
+    message = str(info.value)
+    assert "rejected the email or password" in message
+    assert "don't put quotes" in message
+    assert "https://" not in message and "a%40b.c" not in message
+    assert all(s.closed for s in Session.created)
+
+
+def test_other_refusals_name_the_error_code():
+    error = cookidoo_service.explain_login_error(
+        CookidooAuthException(
+            "Login flow redirected off the authentication host: https://eu.login.vorwerk.com/x"
+            "?error=account_locked&error_description=too%20many%20attempts"
+        )
+    )
+    assert error is not None
+    assert str(error) == "Cookidoo refused the login (account_locked: too many attempts)"
+
+
+def test_other_login_errors_are_left_alone():
+    assert cookidoo_service.explain_login_error(CookidooAuthException("wrong password")) is None
+    assert (
+        cookidoo_service.explain_login_error(
+            CookidooAuthException(
+                "Login flow redirected off the authentication host: https://evil.example/"
+            )
+        )
+        is None
+    )
