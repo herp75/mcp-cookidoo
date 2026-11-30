@@ -73,7 +73,30 @@ async def test_generate_recipe_structure_round_trips_to_upload(service):
 
     text = await call("upload_custom_recipe", recipe_json=generated)
     assert "01ABC" in text
+    assert "Steps as shown on Cookidoo:\n  1. Mix 20 sec/speed 4\n  2. Bake 12 min at 180°C" in text
     service.create_custom_recipe.assert_awaited_once_with(CustomRecipe(**RECIPE), "TM6")
+
+
+async def test_upload_and_update_show_the_rendered_german_steps(service, monkeypatch):
+    service.settings = CookidooSettings(email="a@b.c", password="x", country="ch", language="de-CH")
+    service.create_custom_recipe.return_value = SimpleNamespace(name="Suppe", id="01X", url="u")
+    service.update_custom_recipe.return_value = SimpleNamespace(name="Suppe", id="01X", url="u")
+    recipe = {
+        **RECIPE,
+        "steps": [
+            {
+                "text": "Zwiebel dünsten {settings}.",
+                "settings": [{"time": 240, "temperature": "120", "speed": "3.5"}],
+            }
+        ],
+    }
+    for tool, args in (
+        ("upload_custom_recipe", {}),
+        ("update_custom_recipe", {"recipe_id": "01X"}),
+    ):
+        text = await call(tool, recipe_json=json.dumps(recipe), **args)
+        assert "  1. Zwiebel dünsten 4 Min./120°C/Stufe 3,5." in text, text
+        assert "{settings}" not in text
 
 
 async def test_generate_keeps_commas_and_accepts_lists(service):

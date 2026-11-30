@@ -6,6 +6,10 @@
 - `get_shopping_list(consolidated=true)`: a list to shop with. One line per ingredient across
   all recipes, amounts with the same unit added up (ranges kept as ranges), other units side by
   side, ticked-off items left out. With 10 recipes the normal list had 81 lines, salt 6 times
+- `upload_custom_recipe` and `update_custom_recipe` show the steps as Cookidoo will show them:
+  the settings written into the text, in the site's language ("Zwiebel dünsten 4 Min./120°C/
+  Stufe 3,5."). `get_custom_recipe` returns `{settings}` placeholders, so checking the German
+  text needed the website
 
 ### Changed
 - `edit_shopping_list_items` and `mark_shopping_list_items` say that recipe ingredients on
