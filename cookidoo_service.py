@@ -65,7 +65,7 @@ from devices import (
 )
 from guided import to_instruction
 from schemas import CustomRecipe
-from security import redact, register_secret
+from security import failure_host_trace, redact, register_secret
 
 
 @dataclass(frozen=True)
@@ -150,6 +150,18 @@ class MoveError(Exception):
         self.error = error
         self.rolled_back = rolled_back
         self.rollback_error = rollback_error
+
+
+def new_session() -> ClientSession:
+    """
+    The session for the Cookidoo login and API calls.
+
+    trust_env=True: use HTTPS_PROXY / HTTP_PROXY / NO_PROXY from the environment, for hosts
+    that reach the internet only through an egress proxy. HTTPS still goes end to end
+    through a CONNECT tunnel, with the default TLS verification: keep it that way.
+    The trace remembers which host a failed request went to (see security.network_cause).
+    """
+    return ClientSession(trust_env=True, trace_configs=[failure_host_trace()])
 
 
 LOGIN_ERRORS = {
@@ -257,7 +269,7 @@ class CookidooService:
                 f"language '{self.settings.language}'"
             )
 
-        session = ClientSession()  # default TLS verification: keep it that way
+        session = new_session()
         try:
             client = Cookidoo(
                 session=session,

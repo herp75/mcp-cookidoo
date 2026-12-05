@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-05
+
+### Fixed
+- **Egress proxy**: the connection to Cookidoo now uses `HTTPS_PROXY` / `HTTP_PROXY` /
+  `NO_PROXY` from the environment. Before, it ignored them and connected directly; on a host
+  that can only go out through a proxy, the login failed with "Authentication failed due to
+  request exception". HTTPS goes through the proxy as a `CONNECT` tunnel, with the same
+  certificate checks as before
+
+### Changed
+- When a call fails on the network, the error names the cause and the host, e.g.
+  "Connection failed: Authentication failed due to request exception. (ClientConnectorError to
+  ciam.prod.cookidoo.vorwerk-digital.com:443)", and the same line is logged. Only the error
+  class and host:port are added, never a URL, header or account detail
+
 ## [2.3.0] - 2026-11-30
 
 ### Added
