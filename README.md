@@ -43,6 +43,12 @@ cp .env.example .env   # then fill in your Cookidoo credentials
 | `COOKIDOO_MCP_TOKEN` | — | Bearer token for HTTP mode, at least 32 characters (e.g. `openssl rand -hex 32`) |
 | `COOKIDOO_TEST_EMAIL`, `COOKIDOO_TEST_PASSWORD` | — | Live tests only: a dedicated test account (see [Live tests](#live-tests)) |
 | `COOKIDOO_TEST_COUNTRY`, `COOKIDOO_TEST_LANGUAGE` | `ch`, `de-CH` | Live tests only: the test account's site |
+| `HTTPS_PROXY`, `NO_PROXY` | — | Egress proxy for the calls to Cookidoo, if the host can only reach the internet through one (`HTTP_PROXY` and lower-case names work too). HTTPS goes through it as a `CONNECT` tunnel, certificates are still checked |
+
+Hosts the server connects to, for an allow-list on such a proxy: `ciam.prod.cookidoo.vorwerk-digital.com`
+and `eu.login.vorwerk.com` (login), the Cookidoo site of your country, e.g. `cookidoo.ch`
+(everything else), and `api-eu.cloudinary.com` (only `upload_custom_recipe_image`). Seen on a
+login with country `ch` through a recording proxy, 5.12.2026.
 
 ## Usage
 

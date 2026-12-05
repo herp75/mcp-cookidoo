@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from typing import Any
 from urllib.parse import quote, quote_plus, urlsplit
 
+from aiohttp import ClientError, ClientResponseError, TraceConfig
 from fastmcp.exceptions import ToolError
 
 MASK = "***"
@@ -66,9 +67,72 @@ def redact(text: object) -> str:
     return result
 
 
+_log = logging.getLogger("cookidoo_mcp")
+
+# Set on a failed request's exception by failure_host_trace: "host:port", nothing else
+_HOST_ATTR = "_cookidoo_host"
+
+
+def failure_host_trace() -> TraceConfig:
+    """
+    A trace that tags each failed request's exception with the host:port it went to.
+
+    Timeouts and some connection errors don't name their host; the library then wraps
+    them (CookidooRequestException ... from e), so this is the only place the host is known.
+    """
+
+    async def on_exception(session: Any, context: Any, params: Any) -> None:
+        url = params.url
+        if url.host:
+            try:
+                setattr(params.exception, _HOST_ATTR, f"{url.host}:{url.port}")
+            except (AttributeError, TypeError):  # exceptions without a __dict__
+                pass
+
+    trace = TraceConfig()
+    trace.on_request_exception.append(on_exception)
+    trace.freeze()
+    return trace
+
+
+def _host_of(error: BaseException) -> str | None:
+    if host := getattr(error, _HOST_ATTR, None):
+        return str(host)
+    # ClientConnectorError and its proxy/certificate variants carry host and port
+    host, port = getattr(error, "host", None), getattr(error, "port", None)
+    if isinstance(host, str) and host:
+        return f"{host}:{port}" if port else host
+    if isinstance(error, ClientResponseError):
+        url = error.request_info.real_url
+        return f"{url.host}:{url.port}" if url.host else None
+    return None
+
+
+def network_cause(error: BaseException) -> str | None:
+    """
+    The network error behind a failed call, as "<class> to <host>:<port>", or None.
+
+    Walks the exception's causes. Only the class name and the host:port are used, never
+    the URL path or query, headers or messages, which can carry the email or tokens.
+    """
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, (ClientError, OSError)):  # TimeoutError is an OSError
+            host = _host_of(current)
+            return type(current).__name__ + (f" to {host}" if host else "")
+        current = current.__cause__ or current.__context__
+    return None
+
+
 def tool_error(message: str, error: BaseException) -> ToolError:
     """A ToolError for a failed Cookidoo call, with secrets removed from the message."""
-    return ToolError(redact(f"{message}: {error}"))
+    text = f"{message}: {error}"
+    if cause := network_cause(error):
+        text += f" ({cause})"
+        _log.warning("%s: %s", message, cause)
+    return ToolError(redact(text))
 
 
 class RedactingFilter(logging.Filter):
