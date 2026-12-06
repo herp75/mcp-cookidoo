@@ -340,3 +340,41 @@ def test_german_round_trip_keeps_settings_and_links():
     )
     sent = Cookidoo._process_recipe_steps([instruction], ["1 Zwiebel, halbiert"])[0]
     assert from_raw(sent) == original
+
+
+@pytest.mark.parametrize("language", ["pl-PL", "pl"])
+def test_format_time_polish(language):
+    assert format_time(5, language) == "5 s"
+    assert format_time(90, language) == "1 min 30 s"
+    assert format_time(5400, language) == "1 godz. 30 min"
+
+
+@pytest.mark.parametrize("language", ["pl-PL", "pl"])
+@pytest.mark.parametrize(
+    ("settings", "polish"),
+    [
+        ({"time": 300, "speed": "0.5"}, "5 min/obr. 0,5"),
+        (
+            {"time": 300, "temperature": "80", "speed": "0.5", "reverse": True},
+            "5 min/80°C/wstecz/obr. 0,5",
+        ),
+        ({"mode": "dough", "time": 300}, "Ciasto/5 min"),
+        (
+            {"mode": "browning", "time": 300, "temperature": "160", "power": "gentle"},
+            "Rumienienie/5 min/160°C/Delikatne",
+        ),
+        (
+            {"mode": "browning", "time": 300, "temperature": "160", "power": "intense"},
+            "Rumienienie/5 min/160°C/Intensywne",
+        ),
+        ({"mode": "turbo", "time": 2}, "Turbo/2 s"),
+        ({"mode": "blend", "time": 30, "speed": "1"}, "Miksowanie/30 s/obr. 1"),
+        (
+            {"mode": "warm_up", "temperature": "65", "speed": "soft"},
+            "Podgrzewanie/65°C/obr. mieszania",
+        ),
+        ({"mode": "rice_cooker"}, "Gotowanie Ryżu"),
+    ],
+)
+def test_render_polish(settings, polish, language):
+    assert render(step("{settings}", settings).settings[0], language) == polish

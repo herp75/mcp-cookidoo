@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- Polish translations for guided-cooking settings and a Polish `create_thermomix_recipe` prompt
+  (`pl`/`pl-PL`), included in MCPB bundles
+
 ## [2.3.1] - 2026-12-05
 
 ### Fixed

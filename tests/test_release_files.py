@@ -67,3 +67,15 @@ def test_bundle_manifest_lists_every_tool():
     assert manifest["version"] == VERSION
     assert [t["name"] for t in manifest["tools"]] == sorted(snapshot)
     assert all(t["description"] for t in manifest["tools"])
+
+
+def test_bundle_stages_polish_prompt(tmp_path):
+    spec = importlib.util.spec_from_file_location("build_mcpb", ROOT / "scripts" / "build_mcpb.py")
+    assert spec and spec.loader
+    build_mcpb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build_mcpb)
+
+    staged = build_mcpb.stage(tmp_path / "mcpb")
+    assert (staged / "prompt_PL.md").read_text(encoding="utf-8") == (
+        ROOT / "prompt_PL.md"
+    ).read_text(encoding="utf-8")

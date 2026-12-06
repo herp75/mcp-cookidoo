@@ -18,7 +18,7 @@ An MCP (Model Context Protocol) server for interacting with the Thermomix Cookid
 - **Collections**: List, follow and create collections, add and remove their recipes
 - **Account**: Subscription and linked Thermomix devices
 - **Guided Cooking**: Steps can carry Thermomix settings (time, temperature, speed, reverse), preset on the machine
-- **Guided Prompt**: `create_thermomix_recipe` walks the assistant through writing a proper Thermomix recipe (EN / FR / DE)
+- **Guided Prompt**: `create_thermomix_recipe` walks the assistant through writing a proper Thermomix recipe (EN / FR / DE / PL)
 
 ## Setup
 
@@ -44,6 +44,11 @@ cp .env.example .env   # then fill in your Cookidoo credentials
 | `COOKIDOO_TEST_EMAIL`, `COOKIDOO_TEST_PASSWORD` | — | Live tests only: a dedicated test account (see [Live tests](#live-tests)) |
 | `COOKIDOO_TEST_COUNTRY`, `COOKIDOO_TEST_LANGUAGE` | `ch`, `de-CH` | Live tests only: the test account's site |
 | `HTTPS_PROXY`, `NO_PROXY` | — | Egress proxy for the calls to Cookidoo, if the host can only reach the internet through one (`HTTP_PROXY` and lower-case names work too). HTTPS goes through it as a `CONNECT` tunnel, certificates are still checked |
+
+For the Polish site, use `COOKIDOO_COUNTRY=pl` and `COOKIDOO_LANGUAGE=pl`
+(or `COOKIDOO_TEST_COUNTRY=pl` and `COOKIDOO_TEST_LANGUAGE=pl` for live tests).
+The site lookup requires `pl`, not `pl-PL`; prompt selection and guided-cooking
+formatting accept both.
 
 Hosts the server connects to, for an allow-list on such a proxy: `ciam.prod.cookidoo.vorwerk-digital.com`
 and `eu.login.vorwerk.com` (login), the Cookidoo site of your country, e.g. `cookidoo.ch`
@@ -205,8 +210,8 @@ safety layer on top of your client's approval prompt.
 A step is either plain text, or an object with Thermomix settings preset in guided cooking
 and/or ingredient links. The text holds one `{settings}` placeholder per setting, replaced
 by the setting written out in the account's language (`COOKIDOO_LANGUAGE`): French,
-English and German are supported, other languages are written in English. The settings preset
-on the Thermomix are the same in every language.
+English, German and Polish are supported, other languages are written in English. The
+settings preset on the Thermomix are the same in every language.
 
 ```json
 {
@@ -219,18 +224,18 @@ on the Thermomix are the same in every language.
 A setting's `mode` selects its fields. The limits are those of the Cookidoo recipe editor
 (snapshot of cookidoo.de, 2026-10-20), and they depend on the Thermomix the recipe is for:
 
-| `mode` | Devices | Fields and limits | Written as (fr) | Written as (de) |
-| --- | --- | --- | --- | --- |
-| `manual` (default) | TM5, TM6, TM7 | `time` (1 s – 99 min), `temperature` (optional: `"37"`…`"95"` by 5, `"98"`, `"100"`…`"120"` by 5, or `"varoma"` on the TM6 only), `speed` (at most `"6"` with a temperature), `reverse` | `3 min/120°C/vitesse 1` | `3 Min./120°C/Stufe 1` |
-| `dough` | TM6, TM7 | `time` (up to 20 min) | `Pétrin/2 min` | `Teig kneten/2 Min.` |
-| `browning` | TM7 | `time` (up to 30 min), `temperature` (`"140"`…`"160"` by 5), `power` (`gentle`, `intense`) | `Rissolage/5 min/160°C/intense` | `Anbraten/5 Min./160°C/Intensiv` |
-| `steaming` | TM7 | `time` (up to 99 min), `speed` (up to `"5"`), `reverse`, `accessory` (`varoma`, `simmering_basket`, `varoma_and_simmering_basket`) | `Cuisson vapeur/20 min/Varoma/vitesse 1` | `Dampfgaren/20 Min./im Varoma/Stufe 1` |
-| `turbo` | TM6, TM7 | `time` (0.5, 1 or 2 s), `pulses` (1 to 9, TM7 only) | `Turbo/0.5 sec/3 fois` | `Turbo/0.5 Sek./3x` |
-| `rice_cooker` | TM6, TM7 | none | `Rice cooker` | `Reis kochen` |
-| `warm_up` | TM6, TM7 | `temperature` (`"37"`…`"90"`), `speed` (`"soft"`, `"1"`, `"2"`; no time: Cookidoo drops it) | `Réchauffage/65°C/vitesse 2` | `Erwärmen/65°C/Stufe 2` |
-| `blend` | TM6, TM7 | `time` (10 s – 5 min), `speed` (`"6"`…`"8"`) | `Mixage/1 min/vitesse 8` | `Pürieren/1 Min./Stufe 8` |
+| `mode` | Devices | Fields and limits | Written as (fr) | Written as (de) | Written as (pl) |
+| --- | --- | --- | --- | --- | --- |
+| `manual` (default) | TM5, TM6, TM7 | `time` (1 s – 99 min), `temperature` (optional: `"37"`…`"95"` by 5, `"98"`, `"100"`…`"120"` by 5, or `"varoma"` on the TM6 only), `speed` (at most `"6"` with a temperature), `reverse` | `3 min/120°C/vitesse 1` | `3 Min./120°C/Stufe 1` | `3 min/120°C/obr. 1` |
+| `dough` | TM6, TM7 | `time` (up to 20 min) | `Pétrin/2 min` | `Teig kneten/2 Min.` | `Ciasto/2 min` |
+| `browning` | TM7 | `time` (up to 30 min), `temperature` (`"140"`…`"160"` by 5), `power` (`gentle`, `intense`) | `Rissolage/5 min/160°C/intense` | `Anbraten/5 Min./160°C/Intensiv` | `Rumienienie/5 min/160°C/Intensywne` |
+| `steaming` | TM7 | `time` (up to 99 min), `speed` (up to `"5"`), `reverse`, `accessory` (`varoma`, `simmering_basket`, `varoma_and_simmering_basket`) | `Cuisson vapeur/20 min/Varoma/vitesse 1` | `Dampfgaren/20 Min./im Varoma/Stufe 1` | `Gotowanie na parze/20 min/Varoma/obr. 1` |
+| `turbo` | TM6, TM7 | `time` (0.5, 1 or 2 s), `pulses` (1 to 9, TM7 only) | `Turbo/0.5 sec/3 fois` | `Turbo/0.5 Sek./3x` | `Turbo/0.5 s/3 razy` |
+| `rice_cooker` | TM6, TM7 | none | `Rice cooker` | `Reis kochen` | `Gotowanie Ryżu` |
+| `warm_up` | TM6, TM7 | `temperature` (`"37"`…`"90"`), `speed` (`"soft"`, `"1"`, `"2"`; no time: Cookidoo drops it) | `Réchauffage/65°C/vitesse 2` | `Erwärmen/65°C/Stufe 2` | `Podgrzewanie/65°C/obr. 2` |
+| `blend` | TM6, TM7 | `time` (10 s – 5 min), `speed` (`"6"`…`"8"`) | `Mixage/1 min/vitesse 8` | `Pürieren/1 Min./Stufe 8` | `Miksowanie/1 min/obr. 8` |
 
-`speed` is `"soft"` (stirring speed, `Sanftrührstufe`) or `"0.5"` to `"10"` by halves
+`speed` is `"soft"` (stirring speed, `Sanftrührstufe`, `obr. mieszania`) or `"0.5"` to `"10"` by halves
 (written `Stufe 0,5` in German). Cookidoo has no other mode for custom recipes (sous-vide,
 slow cooking, fermentation… only exist in catalogue recipes).
 
