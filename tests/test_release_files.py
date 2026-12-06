@@ -3,10 +3,13 @@
 import importlib.util
 import json
 import re
+import shlex
 import tomllib
 from pathlib import Path
 
 import pytest
+
+import server
 
 ROOT = Path(__file__).parents[1]
 VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
@@ -26,6 +29,18 @@ def test_registry_entry_matches_the_release():
 def test_docker_label_proves_registry_ownership():
     label = f'LABEL io.modelcontextprotocol.server.name="{SERVER_JSON["name"]}"'
     assert label in (ROOT / "Dockerfile").read_text()
+
+
+def test_docker_copies_all_prompt_templates():
+    copy_lines = [
+        shlex.split(line)
+        for line in (ROOT / "Dockerfile").read_text().splitlines()
+        if line.startswith("COPY ")
+    ]
+    runtime_sources = next(
+        line[1:-1] for line in copy_lines if "server.py" in line[1:-1] and line[-1] == "./"
+    )
+    assert {"prompt.md", *server.PROMPT_FILES.values()} <= set(runtime_sources)
 
 
 def test_changelog_has_a_section_for_the_version():
