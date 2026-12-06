@@ -6,6 +6,8 @@ backed up; a second run downloads nothing it already has. Removes what it create
 import pytest
 
 from backup import Backup
+from guided import render
+from schemas import ManualSettings
 from tests.live.conftest import LiveService, call, find_id, name
 
 pytestmark = [pytest.mark.live, pytest.mark.live_write, pytest.mark.asyncio(loop_scope="session")]
@@ -32,12 +34,17 @@ async def test_backup_round_trip(live: LiveService, catalog_recipe: str, tmp_pat
         )
         first = await Backup(live, tmp_path, delay=0).run()
         assert not first.failed, first.failed
-        own = next((tmp_path / "own").glob(f"*--{recipe_id}.md")).read_text()
-        assert "1. Ei kochen." in own and "1 Min./Stufe 2" in own and "- Tipp" in own
+        own = next((tmp_path / "own").glob(f"*--{recipe_id}.md")).read_text(encoding="utf-8")
+        settings = render(ManualSettings(time=60, speed="2"), live.settings.language)
+        assert "1. Ei kochen." in own and settings in own and "- Tipp" in own
         assert next((tmp_path / "own").glob(f"*--{recipe_id}.json"))
-        catalogue = next((tmp_path / "catalogue").glob(f"*--{catalog_recipe}.md")).read_text()
+        catalogue = next((tmp_path / "catalogue").glob(f"*--{catalog_recipe}.md")).read_text(
+            encoding="utf-8"
+        )
         assert "## Ingredients" in catalogue and "## Steps" in catalogue
-        collection = next((tmp_path / "collections").glob(f"*--{collection_id}.md")).read_text()
+        collection = next((tmp_path / "collections").glob(f"*--{collection_id}.md")).read_text(
+            encoding="utf-8"
+        )
         assert f"--{catalog_recipe}.md)" in collection
         assert first.downloaded >= 1
 
@@ -50,4 +57,6 @@ async def test_backup_round_trip(live: LiveService, catalog_recipe: str, tmp_pat
 
     third = await Backup(live, tmp_path, delay=0).run()
     assert third.marked == 3  # recipe deleted, collection deleted, catalogue recipe in none
-    assert "Deleted on Cookidoo" in next((tmp_path / "own").glob(f"*--{recipe_id}.md")).read_text()
+    assert "Deleted on Cookidoo" in next((tmp_path / "own").glob(f"*--{recipe_id}.md")).read_text(
+        encoding="utf-8"
+    )
