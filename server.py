@@ -556,6 +556,9 @@ def main(argv: list[str] | None = None) -> None:
         host=args.host,
         port=args.port,
         middleware=http_middleware(token),
+        # uvicorn's access log formats record.args, which redaction empties: every request
+        # printed "--- Logging error ---" and a traceback instead of a log line
+        uvicorn_config={"access_log": False},
     )
 
 

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+- HTTP mode printed a "Logging error" traceback for every request, because uvicorn's access log
+  can't format redacted records. The access log is now off
+
 ## [2.3.1] - 2026-12-05
 
 ### Fixed
