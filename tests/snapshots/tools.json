@@ -138,6 +138,18 @@
       "openWorldHint": true,
       "params": []
     },
+    "get_cooking_history": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": true,
+      "params": [
+        "from_day",
+        "page",
+        "page_size",
+        "to_day"
+      ]
+    },
     "get_custom_recipe": {
       "readOnlyHint": true,
       "destructiveHint": null,

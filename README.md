@@ -187,6 +187,8 @@ safety layer on top of your client's approval prompt.
 | `add_to_meal_plan` | write | Plan catalogue and/or custom recipes on a day |
 | `move_in_meal_plan` | destructive | Move a planned recipe to another day (rolled back on failure) |
 | `remove_from_meal_plan` | destructive | Remove recipes from a day (the recipes are kept) |
+| **Cooking history** | | |
+| `get_cooking_history` | read | Recipes Cookidoo recorded as cooked, with times, by date range (paginated) |
 | **Collections** | | |
 | `list_collections` | read | Your own and followed collections with their recipes (paginated) |
 | `follow_collection` / `unfollow_collection` | write / destructive | Follow or unfollow a Cookidoo collection |

@@ -708,6 +708,29 @@ class CookidooService:
         api = await self.client()
         return await api.get_devices()
 
+    # --- Cooking history -------------------------------------------------------------------
+
+    async def get_cooking_history(self) -> list[dict]:
+        """
+        Cookidoo's cooking history as raw JSON entries, in one response (it has no paging).
+
+        An undocumented endpoint of the website, not in cookidoo-api. Raises when the answer
+        is not a history, so that a change at Cookidoo never looks like "nothing cooked".
+        """
+        api = await self.client()
+        url = (
+            URL(api.localization.url).origin()
+            / "organize"
+            / api.localization.language
+            / "api"
+            / "cooking-history"
+        )
+        result, _ = await self._get_json(url, "application/json")
+        entries = result.get("entries") if isinstance(result, dict) else None
+        if not isinstance(entries, list):
+            raise CookidooRequestException("unexpected cooking history format")
+        return entries
+
     # --- Shopping list ---------------------------------------------------------------------
 
     async def get_shopping_list(

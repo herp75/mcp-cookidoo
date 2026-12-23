@@ -9,7 +9,7 @@ short text for the model. Everything that talks to Cookidoo goes through the ser
 | Module | Role |
 | --- | --- |
 | `server.py` | FastMCP app, server instructions, lifespan, CLI (`--transport stdio\|http`), the core recipe tools (search, details, custom recipes), the `create_thermomix_recipe` prompt; registers the tool modules |
-| `tools/` | The other tool groups, one module each: `account`, `shopping_list`, `meal_plan`, `recipe_collections`, `custom_recipes` (copy, image), `thermomix` (`get_thermomix_modes`) |
+| `tools/` | The other tool groups, one module each: `account`, `cooking_history`, `shopping_list`, `meal_plan`, `recipe_collections`, `custom_recipes` (copy, image), `thermomix` (`get_thermomix_modes`) |
 | `tools/common.py` | Annotation presets (`READ_ONLY`, `WRITE`, `DESTRUCTIVE`, …), the `@tool` decorator, `service()`, `require_confirm`, ID and list helpers, `one_line` |
 | `cookidoo_service.py` | `CookidooSettings` (from the environment), `CookidooService`: login and session, one method per Cookidoo operation, device resolution, the mode catalog |
 | `schemas.py` | Pydantic models of the recipe JSON: `CustomRecipe`, `Step`, the settings per mode |
