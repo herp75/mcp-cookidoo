@@ -4,6 +4,7 @@ from fastmcp import FastMCP
 
 from tools import (  # noqa: F401 (importing registers the tools)
     account,
+    cooking_history,
     custom_recipes,
     meal_plan,
     recipe_collections,
