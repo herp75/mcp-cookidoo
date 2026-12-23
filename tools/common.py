@@ -27,14 +27,16 @@ MAX_NAME_LENGTH = 200
 IdList = Annotated[list[str], Field(max_length=MAX_IDS)]
 Page = Annotated[int, Field(ge=0, le=1000, description="Page number, starting at 0")]
 
-_registry: list[tuple[Callable[..., Any], dict]] = []
+_registry: list[tuple[Callable[..., Any], dict, dict | None]] = []
 
 
-def tool(annotations: dict) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+def tool(
+    annotations: dict, meta: dict | None = None
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Mark a function as an MCP tool, to be registered by tools.register()."""
 
     def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
-        _registry.append((fn, annotations))
+        _registry.append((fn, annotations, meta))
         return fn
 
     return decorator

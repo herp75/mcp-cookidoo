@@ -280,6 +280,16 @@
         "query"
       ]
     },
+    "set_custom_recipe_image": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "params": [
+        "image",
+        "recipe_id"
+      ]
+    },
     "unfollow_collection": {
       "readOnlyHint": false,
       "destructiveHint": true,

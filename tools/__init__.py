@@ -15,5 +15,5 @@ from tools.common import _registry
 
 def register(mcp: FastMCP) -> None:
     """Register every tool declared with @tool in the tool modules."""
-    for fn, annotations in _registry:
-        mcp.tool(annotations=annotations)(fn)
+    for fn, annotations, meta in _registry:
+        mcp.tool(annotations=annotations, meta=meta)(fn)
