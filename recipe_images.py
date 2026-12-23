@@ -14,10 +14,13 @@
 """
 Custom recipe images: read a local image safely, re-encode it, and attach it to a recipe.
 
-SECURITY: this is the one tool that reads a local file and sends it to the internet, which
-makes it the main exfiltration risk if the model is prompt-injected. Keep every check below.
+SECURITY: upload_custom_recipe_image is the one tool that reads a local file and sends it to
+the internet, which makes it the main exfiltration risk if the model is prompt-injected.
+set_custom_recipe_image downloads from an address the model gives (SSRF risk): only public
+https hosts, checked again on every redirect. Keep every check below.
 """
 
+import ipaddress
 import os
 import re
 import time
@@ -26,8 +29,16 @@ from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 from typing import Any
+from urllib.parse import urljoin, urlsplit
 
-from aiohttp import ClientSession, ClientTimeout, FormData
+from aiohttp import (
+    ClientError,
+    ClientSession,
+    ClientTimeout,
+    FormData,
+    TCPConnector,
+    ThreadedResolver,
+)
 from cookidoo_api import Cookidoo
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -43,6 +54,7 @@ IMAGE_DIRS_ENV = "COOKIDOO_IMAGE_DIRS"
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_PIXELS = 50_000_000  # 50 MP; larger images are refused (decompression bombs)
 MAX_SIDE = 4096
+MAX_REDIRECTS = 3
 MIN_SIDE = 80  # Cloudinary's moderation refuses smaller images (live test, 2026-11-10)
 EXTENSIONS = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP"}
 if ".heic" in Image.registered_extensions():  # only with a HEIF plugin installed
@@ -104,7 +116,7 @@ def read_limited(path: Path) -> bytes:
     return data
 
 
-def reencode_jpeg(data: bytes, expected_format: str) -> bytes:
+def reencode_jpeg(data: bytes, *formats: str) -> bytes:
     """
     Decode the image, then write a fresh JPEG: no EXIF (GPS, camera, dates), no ICC or other
     metadata, orientation applied to the pixels, transparency flattened onto white.
@@ -112,7 +124,7 @@ def reencode_jpeg(data: bytes, expected_format: str) -> bytes:
     with warnings.catch_warnings():
         warnings.simplefilter("error", Image.DecompressionBombWarning)
         try:
-            with Image.open(BytesIO(data), formats=[expected_format]) as source:
+            with Image.open(BytesIO(data), formats=formats) as source:
                 if source.width * source.height > MAX_PIXELS:
                     raise ImageRejected("Image has too many pixels (max. 50 megapixels).")
                 image = ImageOps.exif_transpose(source)
@@ -122,7 +134,7 @@ def reencode_jpeg(data: bytes, expected_format: str) -> bytes:
             Image.DecompressionBombError,
             Image.DecompressionBombWarning,
         ) as e:
-            raise ImageRejected("Not a valid image of the type its extension says.") from e
+            raise ImageRejected("Not a valid image of an allowed type.") from e
         except OSError as e:
             raise ImageRejected("The image file is damaged or cannot be read.") from e
 
@@ -153,6 +165,56 @@ def prepare_image(image_path: str, dirs: list[Path] | None = None) -> tuple[byte
     jpeg = reencode_jpeg(read_limited(path), EXTENSIONS[path.suffix.lower()])
     safe_stem = re.sub(r"[^A-Za-z0-9_-]", "_", path.stem)[:60] or "recipe"
     return jpeg, f"{safe_stem}.jpg"
+
+
+class PublicResolver(ThreadedResolver):
+    """Refuses host names that point at a private, loopback or otherwise special address."""
+
+    async def resolve(self, *args: Any, **kwargs: Any) -> list[Any]:
+        found = await super().resolve(*args, **kwargs)
+        if not all(ipaddress.ip_address(item["host"]).is_global for item in found):
+            raise OSError("not a public address")
+        return found
+
+
+def check_image_url(url: str) -> str:
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+    except ValueError:
+        host = ""
+    # aiohttp does not resolve IP addresses, so they would skip PublicResolver: names only
+    if not host or parts.scheme != "https" or not re.search(r"\.[a-z][a-z0-9-]*\.?$", host):
+        raise ImageRejected("The image address must be a public https:// address.")
+    return url
+
+
+async def download_image(url: str) -> bytes:
+    """
+    The image at a public https address, re-encoded as JPEG. Uses its own session, so no
+    Cookidoo token or cookie is sent, and errors never repeat the address: it can be private.
+    """
+    connector = TCPConnector(resolver=PublicResolver())
+    try:
+        async with ClientSession(connector=connector, timeout=ClientTimeout(total=60)) as session:
+            for _ in range(MAX_REDIRECTS + 1):
+                async with session.get(check_image_url(url), allow_redirects=False) as response:
+                    if response.status in (301, 302, 303, 307, 308):
+                        url = urljoin(url, response.headers.get("Location", ""))
+                        continue
+                    if response.status != 200:
+                        raise ImageRejected(
+                            f"The image could not be downloaded (HTTP {response.status})."
+                        )
+                    data = bytearray()
+                    async for chunk in response.content.iter_chunked(64 * 1024):
+                        data += chunk
+                        if len(data) > MAX_IMAGE_BYTES:
+                            raise ImageRejected("Image must be 10 MB or smaller.")
+                    return reencode_jpeg(bytes(data), "JPEG", "PNG", "WEBP")
+    except (ClientError, OSError) as e:
+        raise ImageRejected("The image could not be downloaded.") from e
+    raise ImageRejected("The image address redirects too many times.")
 
 
 async def _signature(api: Cookidoo, timestamp: int) -> str:

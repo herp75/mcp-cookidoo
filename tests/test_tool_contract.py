@@ -21,6 +21,7 @@ OVERWRITING = {
     "update_custom_recipe",
     "edit_shopping_list_items",
     "upload_custom_recipe_image",  # replaces the current photo
+    "set_custom_recipe_image",  # same
     "move_in_meal_plan",  # removes the recipe from its original day
 }
 # Irreversible tools that must also require confirm=true

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- `set_custom_recipe_image`: set a custom recipe's photo from an image in the chat. ChatGPT
+  passes the file itself (`openai/fileParams`); other clients can give a public https address
+
 ## [2.3.1] - 2026-12-05
 
 ### Fixed

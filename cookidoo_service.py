@@ -478,6 +478,16 @@ class CookidooService:
     ) -> recipe_images.UploadedImage:
         """Validate and re-encode a local image, then set it as the recipe's image."""
         jpeg, filename = recipe_images.prepare_image(image_path)  # before any network call
+        return await self._set_recipe_image(recipe_id, jpeg, filename)
+
+    async def set_custom_recipe_image(self, recipe_id: str, url: str) -> None:
+        """Download and re-encode an image, then set it as the recipe's image."""
+        jpeg = await recipe_images.download_image(url)
+        await self._set_recipe_image(recipe_id, jpeg, "recipe.jpg")
+
+    async def _set_recipe_image(
+        self, recipe_id: str, jpeg: bytes, filename: str
+    ) -> recipe_images.UploadedImage:
         api = await self.client()
         assert self._session is not None  # set by login(); default TLS verification
         return await recipe_images.upload_recipe_image(

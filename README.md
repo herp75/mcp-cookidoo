@@ -47,7 +47,7 @@ cp .env.example .env   # then fill in your Cookidoo credentials
 
 Hosts the server connects to, for an allow-list on such a proxy: `ciam.prod.cookidoo.vorwerk-digital.com`
 and `eu.login.vorwerk.com` (login), the Cookidoo site of your country, e.g. `cookidoo.ch`
-(everything else), and `api-eu.cloudinary.com` (only `upload_custom_recipe_image`). Seen on a
+(everything else), and `api-eu.cloudinary.com` (only for recipe photos). Seen on a
 login with country `ch` through a recording proxy, 5.12.2026.
 
 ## Usage
@@ -172,6 +172,7 @@ safety layer on top of your client's approval prompt.
 | `update_custom_recipe` | destructive | Replace an existing custom recipe with that JSON |
 | `copy_recipe_to_custom` | write | Copy a catalogue recipe into a new custom recipe, to adapt it |
 | `upload_custom_recipe_image` | destructive | Set a custom recipe's photo from a local image (see `COOKIDOO_IMAGE_DIRS`) |
+| `set_custom_recipe_image` | destructive | Set a custom recipe's photo from an image in the chat (ChatGPT) or a public https address |
 | `delete_custom_recipe` † | destructive | Permanently delete a custom recipe |
 | **Shopping list** | | |
 | `get_shopping_list` | read | Recipes, ingredients and hand-added items, with ticked state and IDs |
@@ -304,6 +305,9 @@ Catalogue recipes are Vorwerk's content: keep the backup private, never in a pub
   anything but JPEG/PNG/WebP up to 10 MB are refused; images are re-encoded and their
   metadata (EXIF, GPS location) removed before upload. With Docker, mount that folder
   read-only (`-v ~/RecipePhotos:/photos:ro -e COOKIDOO_IMAGE_DIRS=/photos`).
+- `set_custom_recipe_image` downloads from the address it is given: only public `https` hosts
+  (redirects included), without credentials, with the same type, size and metadata rules. It
+  connects directly, not through `HTTPS_PROXY`.
 
 See [SECURITY.md](SECURITY.md) for the threat model and how to report a vulnerability.
 
